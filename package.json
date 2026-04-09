@@ -1,0 +1,13 @@
+{
+  "name": "eosda-terrain-analyzer",
+  "version": "1.0.0",
+  "description": "EOSDA Terrain Analyzer - Comprehensive terrain analysis tool using EOSDA API Connect",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

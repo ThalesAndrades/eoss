@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EOSDA Terrain Analyzer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="header-content">
+      <h1>EOSDA Terrain Analyzer</h1>
+      <p class="subtitle">Analise completa de terreno via EOSDA API Connect &mdash; Santa Catarina, Brasil</p>
+    </div>
+  </header>
+
+  <main>
+    <!-- Progress Tracker -->
+    <section id="progress-section" class="card">
+      <h2>Pipeline de Execucao</h2>
+      <div id="pipeline-steps">
+        <div class="step" data-step="1"><span class="step-icon">&#9679;</span> Etapa 1: Registrar Campo (Field Management)</div>
+        <div class="step" data-step="2"><span class="step-icon">&#9679;</span> Etapa 2: Elevacao dos 4 vertices (Terrain API)</div>
+        <div class="step" data-step="3"><span class="step-icon">&#9679;</span> Etapa 3: Buscar Cenas Sentinel-2 (Search API)</div>
+        <div class="step" data-step="4"><span class="step-icon">&#9679;</span> Etapa 4: NDVI Statistics</div>
+        <div class="step" data-step="5"><span class="step-icon">&#9679;</span> Etapa 5: Multi-indice NDVI+EVI+MSAVI</div>
+        <div class="step" data-step="6"><span class="step-icon">&#9679;</span> Etapa 6: Soil Moisture (Umidade do Solo)</div>
+        <div class="step" data-step="7"><span class="step-icon">&#9679;</span> Etapa 7: Polling das tasks assincronas</div>
+        <div class="step" data-step="8"><span class="step-icon">&#9679;</span> Etapa 8: Compilar relatorio</div>
+      </div>
+      <button id="btn-start" onclick="startPipeline()">Iniciar Analise</button>
+    </section>
+
+    <!-- Summary Cards -->
+    <section id="summary-section" class="card hidden">
+      <h2>Resumo</h2>
+      <div class="summary-cards">
+        <div class="summary-card">
+          <div class="summary-label">Elevacao Max</div>
+          <div class="summary-value" id="elev-max">--</div>
+          <div class="summary-unit">metros</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Elevacao Min</div>
+          <div class="summary-value" id="elev-min">--</div>
+          <div class="summary-unit">metros</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Elevacao Media</div>
+          <div class="summary-value" id="elev-avg">--</div>
+          <div class="summary-unit">metros</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Desnivel</div>
+          <div class="summary-value" id="elev-diff">--</div>
+          <div class="summary-unit">metros</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Cenas Sentinel-2</div>
+          <div class="summary-value" id="scene-count">--</div>
+          <div class="summary-unit">encontradas</div>
+        </div>
+        <div class="summary-card">
+          <div class="summary-label">Field ID</div>
+          <div class="summary-value summary-value-sm" id="field-id-display">--</div>
+          <div class="summary-unit">registrado</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Polygon Visualization -->
+    <section id="polygon-section" class="card hidden">
+      <h2>Visualizacao do Poligono</h2>
+      <div id="polygon-container"></div>
+    </section>
+
+    <!-- Elevation Profile -->
+    <section id="elevation-section" class="card hidden">
+      <h2>Perfil de Elevacao</h2>
+      <table class="data-table" id="elevation-table">
+        <thead>
+          <tr>
+            <th>Vertice</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Altitude (Ref.)</th>
+            <th>Altitude (API)</th>
+            <th>Barra</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <details class="raw-data">
+        <summary>Dados brutos (JSON)</summary>
+        <pre id="elevation-raw"></pre>
+      </details>
+    </section>
+
+    <!-- Sentinel-2 Scenes -->
+    <section id="scenes-section" class="card hidden">
+      <h2>Cenas de Satelite Sentinel-2</h2>
+      <table class="data-table" id="scenes-table">
+        <thead>
+          <tr>
+            <th>Data</th>
+            <th>Scene ID</th>
+            <th>Nuvens (%)</th>
+            <th>Cobertura Dados (%)</th>
+            <th>Elevacao Solar</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div id="best-scene" class="highlight-box"></div>
+      <details class="raw-data">
+        <summary>Dados brutos (JSON)</summary>
+        <pre id="scenes-raw"></pre>
+      </details>
+    </section>
+
+    <!-- Vegetation & Soil Analysis -->
+    <section id="analysis-section" class="card hidden">
+      <h2>Analises de Vegetacao e Solo</h2>
+
+      <div class="analysis-group" id="ndvi-group">
+        <h3>NDVI Statistics</h3>
+        <div class="task-status" id="ndvi-status">Aguardando...</div>
+        <div id="ndvi-results"></div>
+        <div class="curl-box" id="ndvi-curl"></div>
+        <details class="raw-data">
+          <summary>Dados brutos (JSON)</summary>
+          <pre id="ndvi-raw"></pre>
+        </details>
+      </div>
+
+      <div class="analysis-group" id="multi-group">
+        <h3>Multi-indice (NDVI + EVI + MSAVI)</h3>
+        <div class="task-status" id="multi-status">Aguardando...</div>
+        <div id="multi-results"></div>
+        <div class="curl-box" id="multi-curl"></div>
+        <details class="raw-data">
+          <summary>Dados brutos (JSON)</summary>
+          <pre id="multi-raw"></pre>
+        </details>
+      </div>
+
+      <div class="analysis-group" id="soil-group">
+        <h3>Soil Moisture (Umidade do Solo)</h3>
+        <div class="task-status" id="soil-status">Aguardando...</div>
+        <div id="soil-results"></div>
+        <div class="curl-box" id="soil-curl"></div>
+        <details class="raw-data">
+          <summary>Dados brutos (JSON)</summary>
+          <pre id="soil-raw"></pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- Field Management -->
+    <section id="field-section" class="card hidden">
+      <h2>Field Management</h2>
+      <div id="field-results"></div>
+      <details class="raw-data">
+        <summary>Dados brutos (JSON)</summary>
+        <pre id="field-raw"></pre>
+      </details>
+    </section>
+
+    <!-- Log Console -->
+    <section id="log-section" class="card">
+      <h2>Log de Execucao</h2>
+      <div id="log-output"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>EOSDA Terrain Analyzer &mdash; Powered by <a href="https://eos.com" target="_blank" rel="noopener">EOSDA API Connect</a></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
