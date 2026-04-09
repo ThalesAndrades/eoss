@@ -7,176 +7,139 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header>
-    <div class="header-content">
-      <h1>EOSDA Terrain Analyzer</h1>
-      <p class="subtitle">Analise completa de terreno via EOSDA API Connect &mdash; Santa Catarina, Brasil</p>
+
+<header>
+  <h1>EOSDA Terrain Analyzer</h1>
+  <p class="subtitle">Analise completa de terreno via EOSDA API Connect &mdash; Santa Catarina, Brasil</p>
+</header>
+
+<main>
+
+  <!-- ==================== PIPELINE ==================== -->
+  <section class="card" id="sec-pipeline">
+    <h2>Pipeline de Execucao</h2>
+    <div id="pipeline">
+      <div class="step" data-step="1"><span class="dot"></span><span>Etapa 1 &mdash; Registrar Campo</span></div>
+      <div class="step" data-step="2"><span class="dot"></span><span>Etapa 2 &mdash; Elevacao (4 vertices)</span></div>
+      <div class="step" data-step="3"><span class="dot"></span><span>Etapa 3 &mdash; Cenas Sentinel-2</span></div>
+      <div class="step" data-step="4"><span class="dot"></span><span>Etapa 4 &mdash; NDVI Statistics</span></div>
+      <div class="step" data-step="5"><span class="dot"></span><span>Etapa 5 &mdash; Multi-indice (NDVI+EVI+MSAVI)</span></div>
+      <div class="step" data-step="6"><span class="dot"></span><span>Etapa 6 &mdash; Soil Moisture</span></div>
+      <div class="step" data-step="7"><span class="dot"></span><span>Etapa 7 &mdash; Polling Tasks</span></div>
+      <div class="step" data-step="8"><span class="dot"></span><span>Etapa 8 &mdash; Compilar Relatorio</span></div>
     </div>
-  </header>
+    <button id="btn-start" onclick="startPipeline()">Iniciar Analise Completa</button>
+  </section>
 
-  <main>
-    <!-- Progress Tracker -->
-    <section id="progress-section" class="card">
-      <h2>Pipeline de Execucao</h2>
-      <div id="pipeline-steps">
-        <div class="step" data-step="1"><span class="step-icon">&#9679;</span> Etapa 1: Registrar Campo (Field Management)</div>
-        <div class="step" data-step="2"><span class="step-icon">&#9679;</span> Etapa 2: Elevacao dos 4 vertices (Terrain API)</div>
-        <div class="step" data-step="3"><span class="step-icon">&#9679;</span> Etapa 3: Buscar Cenas Sentinel-2 (Search API)</div>
-        <div class="step" data-step="4"><span class="step-icon">&#9679;</span> Etapa 4: NDVI Statistics</div>
-        <div class="step" data-step="5"><span class="step-icon">&#9679;</span> Etapa 5: Multi-indice NDVI+EVI+MSAVI</div>
-        <div class="step" data-step="6"><span class="step-icon">&#9679;</span> Etapa 6: Soil Moisture (Umidade do Solo)</div>
-        <div class="step" data-step="7"><span class="step-icon">&#9679;</span> Etapa 7: Polling das tasks assincronas</div>
-        <div class="step" data-step="8"><span class="step-icon">&#9679;</span> Etapa 8: Compilar relatorio</div>
+  <!-- ==================== RESUMO (cards) ==================== -->
+  <section class="card hidden" id="sec-summary">
+    <h2>Resumo</h2>
+    <div class="kpi-grid">
+      <div class="kpi"><span class="kpi-val" id="k-elev-max">--</span><span class="kpi-lbl">Elevacao Max (m)</span></div>
+      <div class="kpi"><span class="kpi-val" id="k-elev-min">--</span><span class="kpi-lbl">Elevacao Min (m)</span></div>
+      <div class="kpi"><span class="kpi-val" id="k-elev-avg">--</span><span class="kpi-lbl">Elevacao Media (m)</span></div>
+      <div class="kpi"><span class="kpi-val" id="k-elev-diff">--</span><span class="kpi-lbl">Desnivel (m)</span></div>
+      <div class="kpi"><span class="kpi-val" id="k-scenes">--</span><span class="kpi-lbl">Cenas Sentinel-2</span></div>
+      <div class="kpi"><span class="kpi-val kpi-val-sm" id="k-field">--</span><span class="kpi-lbl">Field ID</span></div>
+    </div>
+  </section>
+
+  <!-- ==================== SVG POLIGONO ==================== -->
+  <section class="card hidden" id="sec-polygon">
+    <h2>Visualizacao do Poligono</h2>
+    <div id="svg-wrap"></div>
+  </section>
+
+  <!-- ==================== ETAPA 1: FIELD ==================== -->
+  <section class="card hidden" id="sec-field">
+    <h2>Etapa 1 &mdash; Field Management</h2>
+    <div id="field-info" class="info-box"></div>
+    <div class="req-res-panel">
+      <div class="panel">
+        <div class="panel-head"><span>Request Body</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div>
+        <pre id="field-req"></pre>
       </div>
-      <button id="btn-start" onclick="startPipeline()">Iniciar Analise</button>
-    </section>
-
-    <!-- Summary Cards -->
-    <section id="summary-section" class="card hidden">
-      <h2>Resumo</h2>
-      <div class="summary-cards">
-        <div class="summary-card">
-          <div class="summary-label">Elevacao Max</div>
-          <div class="summary-value" id="elev-max">--</div>
-          <div class="summary-unit">metros</div>
-        </div>
-        <div class="summary-card">
-          <div class="summary-label">Elevacao Min</div>
-          <div class="summary-value" id="elev-min">--</div>
-          <div class="summary-unit">metros</div>
-        </div>
-        <div class="summary-card">
-          <div class="summary-label">Elevacao Media</div>
-          <div class="summary-value" id="elev-avg">--</div>
-          <div class="summary-unit">metros</div>
-        </div>
-        <div class="summary-card">
-          <div class="summary-label">Desnivel</div>
-          <div class="summary-value" id="elev-diff">--</div>
-          <div class="summary-unit">metros</div>
-        </div>
-        <div class="summary-card">
-          <div class="summary-label">Cenas Sentinel-2</div>
-          <div class="summary-value" id="scene-count">--</div>
-          <div class="summary-unit">encontradas</div>
-        </div>
-        <div class="summary-card">
-          <div class="summary-label">Field ID</div>
-          <div class="summary-value summary-value-sm" id="field-id-display">--</div>
-          <div class="summary-unit">registrado</div>
-        </div>
+      <div class="panel">
+        <div class="panel-head"><span>Response</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div>
+        <pre id="field-res"></pre>
       </div>
-    </section>
+    </div>
+    <div class="curl-wrap">
+      <div class="panel-head"><span>cURL</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div>
+      <pre id="field-curl"></pre>
+    </div>
+  </section>
 
-    <!-- Polygon Visualization -->
-    <section id="polygon-section" class="card hidden">
-      <h2>Visualizacao do Poligono</h2>
-      <div id="polygon-container"></div>
-    </section>
+  <!-- ==================== ETAPA 2: ELEVACAO ==================== -->
+  <section class="card hidden" id="sec-elevation">
+    <h2>Etapa 2 &mdash; Perfil de Elevacao</h2>
+    <table class="tbl" id="tbl-elev">
+      <thead><tr><th>Vertice</th><th>Latitude</th><th>Longitude</th><th>Alt. Ref.</th><th>Alt. API</th><th>Barra</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <details class="raw"><summary>Dados brutos (JSON)</summary><pre id="elev-raw"></pre></details>
+  </section>
 
-    <!-- Elevation Profile -->
-    <section id="elevation-section" class="card hidden">
-      <h2>Perfil de Elevacao</h2>
-      <table class="data-table" id="elevation-table">
-        <thead>
-          <tr>
-            <th>Vertice</th>
-            <th>Latitude</th>
-            <th>Longitude</th>
-            <th>Altitude (Ref.)</th>
-            <th>Altitude (API)</th>
-            <th>Barra</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <details class="raw-data">
-        <summary>Dados brutos (JSON)</summary>
-        <pre id="elevation-raw"></pre>
-      </details>
-    </section>
+  <!-- ==================== ETAPA 3: CENAS ==================== -->
+  <section class="card hidden" id="sec-scenes">
+    <h2>Etapa 3 &mdash; Cenas Sentinel-2</h2>
+    <div id="best-scene-box" class="highlight-box"></div>
+    <table class="tbl" id="tbl-scenes">
+      <thead><tr><th>Data</th><th>Scene ID</th><th>Nuvens %</th><th>Cobertura Dados %</th><th>Elevacao Solar</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="curl-wrap">
+      <div class="panel-head"><span>cURL</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div>
+      <pre id="scenes-curl"></pre>
+    </div>
+    <details class="raw"><summary>Dados brutos (JSON)</summary><pre id="scenes-raw"></pre></details>
+  </section>
 
-    <!-- Sentinel-2 Scenes -->
-    <section id="scenes-section" class="card hidden">
-      <h2>Cenas de Satelite Sentinel-2</h2>
-      <table class="data-table" id="scenes-table">
-        <thead>
-          <tr>
-            <th>Data</th>
-            <th>Scene ID</th>
-            <th>Nuvens (%)</th>
-            <th>Cobertura Dados (%)</th>
-            <th>Elevacao Solar</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <div id="best-scene" class="highlight-box"></div>
-      <details class="raw-data">
-        <summary>Dados brutos (JSON)</summary>
-        <pre id="scenes-raw"></pre>
-      </details>
-    </section>
+  <!-- ==================== ETAPAS 4-7: ANALISES ==================== -->
+  <section class="card hidden" id="sec-analysis">
+    <h2>Analises de Vegetacao e Solo</h2>
 
-    <!-- Vegetation & Soil Analysis -->
-    <section id="analysis-section" class="card hidden">
-      <h2>Analises de Vegetacao e Solo</h2>
+    <!-- NDVI -->
+    <div class="analysis-block">
+      <h3>Etapa 4 &mdash; NDVI</h3>
+      <div class="badge" id="badge-ndvi">aguardando</div>
+      <div id="ndvi-table"></div>
+      <div class="curl-wrap"><div class="panel-head"><span>cURL (submit)</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div><pre id="ndvi-curl-submit"></pre></div>
+      <div class="curl-wrap"><div class="panel-head"><span>cURL (polling)</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div><pre id="ndvi-curl-poll"></pre></div>
+      <details class="raw"><summary>Dados brutos (JSON)</summary><pre id="ndvi-raw"></pre></details>
+    </div>
 
-      <div class="analysis-group" id="ndvi-group">
-        <h3>NDVI Statistics</h3>
-        <div class="task-status" id="ndvi-status">Aguardando...</div>
-        <div id="ndvi-results"></div>
-        <div class="curl-box" id="ndvi-curl"></div>
-        <details class="raw-data">
-          <summary>Dados brutos (JSON)</summary>
-          <pre id="ndvi-raw"></pre>
-        </details>
-      </div>
+    <!-- Multi-indice -->
+    <div class="analysis-block">
+      <h3>Etapa 5 &mdash; Multi-indice (NDVI + EVI + MSAVI)</h3>
+      <div class="badge" id="badge-multi">aguardando</div>
+      <div id="multi-table"></div>
+      <div class="curl-wrap"><div class="panel-head"><span>cURL (submit)</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div><pre id="multi-curl-submit"></pre></div>
+      <div class="curl-wrap"><div class="panel-head"><span>cURL (polling)</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div><pre id="multi-curl-poll"></pre></div>
+      <details class="raw"><summary>Dados brutos (JSON)</summary><pre id="multi-raw"></pre></details>
+    </div>
 
-      <div class="analysis-group" id="multi-group">
-        <h3>Multi-indice (NDVI + EVI + MSAVI)</h3>
-        <div class="task-status" id="multi-status">Aguardando...</div>
-        <div id="multi-results"></div>
-        <div class="curl-box" id="multi-curl"></div>
-        <details class="raw-data">
-          <summary>Dados brutos (JSON)</summary>
-          <pre id="multi-raw"></pre>
-        </details>
-      </div>
+    <!-- Soil Moisture -->
+    <div class="analysis-block">
+      <h3>Etapa 6 &mdash; Soil Moisture</h3>
+      <div class="badge" id="badge-soil">aguardando</div>
+      <div id="soil-table"></div>
+      <div class="curl-wrap"><div class="panel-head"><span>cURL (submit)</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div><pre id="soil-curl-submit"></pre></div>
+      <div class="curl-wrap"><div class="panel-head"><span>cURL (polling)</span><button class="btn-sm" onclick="copyBlock(this)">Copiar</button></div><pre id="soil-curl-poll"></pre></div>
+      <details class="raw"><summary>Dados brutos (JSON)</summary><pre id="soil-raw"></pre></details>
+    </div>
+  </section>
 
-      <div class="analysis-group" id="soil-group">
-        <h3>Soil Moisture (Umidade do Solo)</h3>
-        <div class="task-status" id="soil-status">Aguardando...</div>
-        <div id="soil-results"></div>
-        <div class="curl-box" id="soil-curl"></div>
-        <details class="raw-data">
-          <summary>Dados brutos (JSON)</summary>
-          <pre id="soil-raw"></pre>
-        </details>
-      </div>
-    </section>
+  <!-- ==================== LOG ==================== -->
+  <section class="card" id="sec-log">
+    <h2>Log de Execucao</h2>
+    <div id="log"></div>
+  </section>
 
-    <!-- Field Management -->
-    <section id="field-section" class="card hidden">
-      <h2>Field Management</h2>
-      <div id="field-results"></div>
-      <details class="raw-data">
-        <summary>Dados brutos (JSON)</summary>
-        <pre id="field-raw"></pre>
-      </details>
-    </section>
+</main>
 
-    <!-- Log Console -->
-    <section id="log-section" class="card">
-      <h2>Log de Execucao</h2>
-      <div id="log-output"></div>
-    </section>
-  </main>
+<footer>EOSDA Terrain Analyzer &mdash; Powered by <a href="https://eos.com" target="_blank" rel="noopener">EOSDA API Connect</a></footer>
 
-  <footer>
-    <p>EOSDA Terrain Analyzer &mdash; Powered by <a href="https://eos.com" target="_blank" rel="noopener">EOSDA API Connect</a></p>
-  </footer>
-
-  <script src="app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
