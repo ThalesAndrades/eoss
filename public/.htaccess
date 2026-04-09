@@ -1,0 +1,9 @@
+RewriteEngine On
+
+# Mantem arquivos e pastas reais acessiveis diretamente.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Encaminha as rotas /api/* para o proxy PHP.
+RewriteRule ^api(?:/(.*))?$ api/index.php [QSA,L]

@@ -2,8 +2,8 @@
 //  EOSDA Terrain Analyzer — Full Orchestration (v2)
 // ================================================================
 
-const API_KEY  = 'apk.87e8b9f68c5712aa13e6264fa2476e2c3e6c6dae2b13410c9ef222e20cce8f51';
-const BASE_URL = 'https://api-connect.eos.com';
+const API_KEY  = '[oculta-no-servidor]';
+const BASE_URL = `${window.location.origin}/api`;
 
 const VERTICES = [
   { id:'P1', lat:-28.515979, lon:-48.990591, ref:19  },
@@ -115,7 +115,7 @@ async function step1(){
     geometry: POLYGON
   };
 
-  const curl = `curl -s -X POST "${BASE_URL}/field-management?api_key=${API_KEY}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
+  const curl = `curl -s -X POST "${BASE_URL}/field" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
   $('field-curl').textContent = curl;
   $('field-req').textContent = pp(body);
 
@@ -208,7 +208,7 @@ async function step3(){
     sort:{date:'desc'}
   };
 
-  const curl = `curl -s -X POST "${BASE_URL}/api/lms/search/v2/sentinel2" \\\n  -H "Content-Type: text/plain" \\\n  -H "x-api-key: ${API_KEY}" \\\n  -d '${JSON.stringify(body)}'`;
+  const curl = `curl -s -X POST "${BASE_URL}/search/sentinel2" \\\n  -H "Content-Type: text/plain" \\\n  -d '${JSON.stringify(body)}'`;
   $('scenes-curl').textContent = curl;
 
   try{
@@ -264,7 +264,7 @@ async function submitStats(stepN, key, label, params){
 
   const body = { type:'mt_stats', params };
 
-  const curl = `curl -s -X POST "${BASE_URL}/api/gdw/api?api_key=${API_KEY}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
+  const curl = `curl -s -X POST "${BASE_URL}/statistics" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
   $(`${key}-curl-submit`).textContent = curl;
   badge(`badge-${key}`,'aguardando');
 
@@ -279,7 +279,7 @@ async function submitStats(stepN, key, label, params){
     const tid = data.task_id || 'N/A';
     badge(`badge-${key}`, data.status||'created', `task_id: ${tid}`);
 
-    const pollCurl = `curl -s "${BASE_URL}/api/gdw/api/${tid}?api_key=${API_KEY}" \\\n  -H "x-api-key: ${API_KEY}"`;
+    const pollCurl = `curl -s "${BASE_URL}/poll/${tid}"`;
     $(`${key}-curl-poll`).textContent = pollCurl;
     $(`${key}-raw`).textContent = pp(data);
 
