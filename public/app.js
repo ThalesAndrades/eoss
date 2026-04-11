@@ -383,12 +383,12 @@ async function step1(){
   setStep(1,'running');
   log('Etapa 1: Registrando campo via Field Management...');
 
+  const name = `AOI ${new Date().toISOString().slice(0,19).replace('T',' ')}`;
   const body = {
     type:'Feature',
     properties:{
-      name:'Terreno SC \u2014 OnSpace.AI',
-      group:'OnSpace.AI',
-      years_data:[{crop_type:'Unknown',year:2025,sowing_date:'2025-01-01'}]
+      name,
+      group:'OnSpace.AI'
     },
     geometry: getPolygon()
   };
