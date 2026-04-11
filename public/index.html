@@ -72,6 +72,18 @@
     <div id="svg-wrap"></div>
   </section>
 
+  <section class="card hidden" id="sec-image">
+    <h2>Imagem Final</h2>
+    <div class="image-actions">
+      <button class="btn-ghost" id="btn-generate-image" onclick="generateFinalImage()">Gerar PNG do Overlay</button>
+      <a class="btn-ghost" id="btn-download-image" href="#" download="eosda.png" style="display:none">Baixar PNG</a>
+      <span class="image-meta" id="image-meta">Selecione uma cena e ative o overlay no mapa para gerar.</span>
+    </div>
+    <div class="image-preview">
+      <img id="final-image" alt="Imagem final gerada" />
+    </div>
+  </section>
+
   <!-- ==================== ETAPA 1: FIELD ==================== -->
   <section class="card hidden" id="sec-field">
     <h2>Etapa 1 &mdash; Field Management</h2>

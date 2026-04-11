@@ -87,6 +87,12 @@ main{max-width:1120px;margin:1.8rem auto;padding:0 1rem;display:flex;flex-direct
 .sel:focus{border-color:rgba(0,212,170,.55);box-shadow:0 0 0 2px rgba(0,212,170,.12)}
 .rng{width:100%}
 
+/* ===== FINAL IMAGE ===== */
+.image-actions{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem}
+.image-meta{color:var(--dim);font-size:.82rem}
+.image-preview{border:1px solid var(--bdr);border-radius:var(--radius);background:#06101a;overflow:hidden}
+.image-preview img{width:100%;height:auto;display:block}
+
 /* ===== INFO BOX ===== */
 .info-box{padding:.6rem 1rem;background:var(--card2);border-radius:6px;font-size:.88rem;margin-bottom:1rem}
 

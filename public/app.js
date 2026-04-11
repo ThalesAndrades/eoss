@@ -253,6 +253,7 @@ let MAP_LINE = null;
 let MAP_POLY = null;
 let MAP_OVERLAY = null;
 let OVERLAY_ACTIVE = false;
+let FINAL_IMAGE_URL = null;
 
 function updateAoiUI(){
   const pts = getAoiPoints();
@@ -432,6 +433,171 @@ document.addEventListener('DOMContentLoaded', () => {
   checkHealth();
   updateAoiUI();
 });
+
+function lon2x(lon, z){
+  const n = Math.pow(2, z);
+  return ((lon + 180) / 360) * n * 256;
+}
+
+function lat2y(lat, z){
+  const rad = lat * Math.PI / 180;
+  const n = Math.pow(2, z);
+  const y = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+  return y * n * 256;
+}
+
+function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+function pickZoomForBBox(bbox, maxW=1400, maxH=900){
+  if(!bbox) return 14;
+  for(let z=19; z>=6; z--){
+    const x1 = lon2x(bbox.mnLon, z), x2 = lon2x(bbox.mxLon, z);
+    const y1 = lat2y(bbox.mxLat, z), y2 = lat2y(bbox.mnLat, z);
+    const w = Math.abs(x2-x1), h = Math.abs(y2-y1);
+    if(w <= maxW && h <= maxH) return z;
+  }
+  return 6;
+}
+
+function imgFromUrl(url){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Falha ao baixar tile (CORS ou rede)'));
+    img.src = url;
+  });
+}
+
+async function drawTilesToCanvas(tmsUrl, bbox, z){
+  const xMin = lon2x(bbox.mnLon, z);
+  const xMax = lon2x(bbox.mxLon, z);
+  const yMin = lat2y(bbox.mxLat, z);
+  const yMax = lat2y(bbox.mnLat, z);
+
+  const wPx = Math.max(1, Math.floor(Math.abs(xMax - xMin)));
+  const hPx = Math.max(1, Math.floor(Math.abs(yMax - yMin)));
+
+  const maxW = 1600, maxH = 1000;
+  const scale = Math.min(1, maxW / wPx, maxH / hPx);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(wPx * scale));
+  canvas.height = Math.max(1, Math.floor(hPx * scale));
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const tx0 = Math.floor(Math.min(xMin, xMax) / 256);
+  const tx1 = Math.floor((Math.max(xMin, xMax) - 1) / 256);
+  const ty0 = Math.floor(Math.min(yMin, yMax) / 256);
+  const ty1 = Math.floor((Math.max(yMin, yMax) - 1) / 256);
+
+  const tasks = [];
+  for(let tx=tx0; tx<=tx1; tx++){
+    for(let ty=ty0; ty<=ty1; ty++){
+      const url = tmsUrl
+        .replace('{z}', String(z))
+        .replace('{x}', String(tx))
+        .replace('{y}', String(ty));
+
+      tasks.push({ tx, ty, url });
+    }
+  }
+
+  const limit = 6;
+  let idx = 0;
+  async function worker(){
+    while(idx < tasks.length){
+      const cur = tasks[idx++];
+      const img = await imgFromUrl(cur.url);
+      const dx = (cur.tx * 256 - Math.min(xMin, xMax)) * scale;
+      const dy = (cur.ty * 256 - Math.min(yMin, yMax)) * scale;
+      const ds = 256 * scale;
+      ctx.drawImage(img, dx, dy, ds, ds);
+    }
+  }
+  const workers = Array.from({length: Math.min(limit, tasks.length)}, () => worker());
+  await Promise.all(workers);
+
+  return { canvas, scale, x0: Math.min(xMin, xMax), y0: Math.min(yMin, yMax), z };
+}
+
+function drawPolygonOnCanvas(ctx, points, bbox, z, x0, y0, scale){
+  const pts = points.map(p => ({
+    x: (lon2x(p.lon, z) - x0) * scale,
+    y: (lat2y(p.lat, z) - y0) * scale
+  }));
+  if(pts.length < 3) return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(255,255,255,.85)';
+  ctx.fillStyle = 'rgba(0,212,170,.10)';
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+window.generateFinalImage = async function generateFinalImage(){
+  const meta = $('image-meta');
+  const imgEl = $('final-image');
+  const dl = $('btn-download-image');
+  const sec = $('sec-image');
+  if(sec) show('sec-image');
+
+  if(FINAL_IMAGE_URL){
+    URL.revokeObjectURL(FINAL_IMAGE_URL);
+    FINAL_IMAGE_URL = null;
+  }
+  if(dl){ dl.style.display='none'; dl.href='#'; }
+  if(imgEl) imgEl.removeAttribute('src');
+
+  try{
+    if(!OVERLAY_ACTIVE || !MAP_OVERLAY){
+      throw new Error('Ative o overlay no mapa (Etapa 3) antes de gerar a imagem.');
+    }
+    const pts = getAoiPoints();
+    if(pts.length < 3) throw new Error('Defina um poligono no mapa.');
+    if(isSelfIntersecting(pts)) throw new Error('Poligono invalido (auto-interseccao).');
+
+    const idx = ($('scene-select') && $('scene-select').value) ? Number($('scene-select').value) : 0;
+    const scene = Array.isArray(S.scenes) ? S.scenes[idx] : null;
+    const band = ($('band-select') && $('band-select').value) ? $('band-select').value : 'NDVI';
+    const tmsUrl = buildOverlayUrl(scene, band);
+    if(!tmsUrl) throw new Error('Cena/overlay indisponivel.');
+
+    const bbox = bboxFromPoints(pts);
+    const z = pickZoomForBBox(bbox);
+    if(meta) meta.textContent = `Gerando PNG (${band}) em zoom ${z}...`;
+
+    const { canvas, scale, x0, y0 } = await drawTilesToCanvas(tmsUrl, bbox, z);
+    drawPolygonOnCanvas(canvas.getContext('2d'), pts, bbox, z, x0, y0, scale);
+
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.92));
+    if(!blob) throw new Error('Falha ao gerar PNG.');
+
+    FINAL_IMAGE_URL = URL.createObjectURL(blob);
+    if(imgEl) imgEl.src = FINAL_IMAGE_URL;
+    if(dl){
+      const date = scene && scene.date ? String(scene.date) : dateISO(0);
+      const sceneId = scene && scene.sceneID ? String(scene.sceneID) : 'scene';
+      dl.download = `eosda_${band}_${date}_${sceneId}.png`.replace(/[^a-zA-Z0-9._-]+/g,'_');
+      dl.href = FINAL_IMAGE_URL;
+      dl.style.display='inline-flex';
+    }
+    if(meta) meta.textContent = 'PNG pronto para baixar.';
+    log('Imagem final gerada com sucesso.','success');
+  }catch(e){
+    if(meta) meta.textContent = e.message;
+    log(`Imagem final: ${e.message}`,'warn');
+  }
+};
 
 // ================================================================
 //  STEP 1 — Field Management
@@ -759,6 +925,7 @@ function step8(){
   // SVG
   renderSVG();
   show('sec-polygon');
+  show('sec-image');
 
   setStep(8,'done');
   log('Relatorio compilado com sucesso!','success');
