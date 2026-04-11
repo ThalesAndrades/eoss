@@ -12,16 +12,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
     exit;
 }
 
-if ($apiKey === '') {
-    respond_json(500, ['error' => 'EOSDA API key ausente em api/config.php']);
-}
-
 $requestMethod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $requestPath = get_request_path();
 $rawBody = file_get_contents('php://input');
 
 if ($requestPath === '/health' && $requestMethod === 'GET') {
-    respond_json(200, ['ok' => true, 'runtime' => 'php']);
+    respond_json(200, ['ok' => true, 'runtime' => 'php', 'api_key_configured' => $apiKey !== '']);
+}
+
+if ($apiKey === '') {
+    respond_json(500, ['error' => 'EOSDA API key ausente em api/config.php']);
 }
 
 if ($requestMethod === 'GET' && preg_match('#^/terrain/([^/]+)/([^/]+)$#', $requestPath, $matches)) {
