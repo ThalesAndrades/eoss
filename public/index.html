@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>EOSDA Terrain Analyzer</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 <body>
 
@@ -15,12 +16,33 @@
 
 <main>
 
+  <!-- ==================== MAPA / AOI ==================== -->
+  <section class="card" id="sec-map">
+    <h2>Selecione a Area no Mapa</h2>
+    <div class="map-top">
+      <div class="map-kpis">
+        <div class="mkpi"><span class="mkpi-val" id="aoi-points">0</span><span class="mkpi-lbl">Pontos</span></div>
+        <div class="mkpi"><span class="mkpi-val mkpi-val-sm" id="aoi-bbox">--</span><span class="mkpi-lbl">BBox</span></div>
+        <div class="mkpi"><span class="mkpi-val mkpi-val-sm" id="api-health">--</span><span class="mkpi-lbl">API</span></div>
+      </div>
+      <div class="map-actions">
+        <button class="btn-ghost" onclick="undoPoint()">Desfazer</button>
+        <button class="btn-ghost" onclick="clearPolygon()">Limpar</button>
+        <button class="btn-ghost" onclick="useDefaultPolygon()">Area Padrao</button>
+      </div>
+    </div>
+    <div id="map" class="map"></div>
+    <div class="map-hint">
+      Clique no mapa para adicionar pontos. Use pelo menos 3 pontos para fechar o poligono.
+    </div>
+  </section>
+
   <!-- ==================== PIPELINE ==================== -->
   <section class="card" id="sec-pipeline">
     <h2>Pipeline de Execucao</h2>
     <div id="pipeline">
       <div class="step" data-step="1"><span class="dot"></span><span>Etapa 1 &mdash; Registrar Campo</span></div>
-      <div class="step" data-step="2"><span class="dot"></span><span>Etapa 2 &mdash; Elevacao (4 vertices)</span></div>
+      <div class="step" data-step="2"><span class="dot"></span><span>Etapa 2 &mdash; Elevacao (amostras)</span></div>
       <div class="step" data-step="3"><span class="dot"></span><span>Etapa 3 &mdash; Cenas Sentinel-2</span></div>
       <div class="step" data-step="4"><span class="dot"></span><span>Etapa 4 &mdash; NDVI Statistics</span></div>
       <div class="step" data-step="5"><span class="dot"></span><span>Etapa 5 &mdash; Multi-indice (NDVI+EVI+MSAVI)</span></div>
@@ -140,6 +162,7 @@
 
 <footer>EOSDA Terrain Analyzer &mdash; Powered by <a href="https://eos.com" target="_blank" rel="noopener">EOSDA API Connect</a></footer>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="app.js"></script>
 </body>
 </html>

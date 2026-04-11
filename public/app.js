@@ -5,29 +5,19 @@
 const API_KEY  = '[oculta-no-servidor]';
 const BASE_URL = `${window.location.origin}/api`;
 
-const VERTICES = [
-  { id:'P1', lat:-28.515979, lon:-48.990591, ref:19  },
-  { id:'P2', lat:-28.517864, lon:-48.993337, ref:16  },
-  { id:'P3', lat:-28.518787, lon:-48.988187, ref:80  },
-  { id:'P4', lat:-28.520220, lon:-48.991213, ref:117 },
+const DEFAULT_AOI_POINTS = [
+  { lat:-28.515979, lon:-48.990591 },
+  { lat:-28.517864, lon:-48.993337 },
+  { lat:-28.518787, lon:-48.988187 },
+  { lat:-28.520220, lon:-48.991213 },
 ];
-
-const POLYGON = {
-  type:'Polygon',
-  coordinates:[[
-    [-48.990591,-28.515979],
-    [-48.993337,-28.517864],
-    [-48.988187,-28.518787],
-    [-48.991213,-28.520220],
-    [-48.990591,-28.515979],
-  ]]
-};
 
 // ---- state ----
 const S = {
   fieldId:null, elevations:[], scenes:[],
   taskNdvi:null, taskMulti:null, taskSoil:null,
   resNdvi:null, resMulti:null, resSoil:null,
+  aoiPoints: DEFAULT_AOI_POINTS.slice(),
 };
 
 // ================================================================
@@ -148,6 +138,191 @@ function extractElevation(payload){
   return null;
 }
 
+function setText(id, v){
+  const el = $(id);
+  if(!el) return;
+  el.textContent = v;
+}
+
+function verticesFromPoints(points){
+  return points.map((p,i)=>({
+    id:`P${i+1}`,
+    lat:p.lat,
+    lon:p.lon,
+    ref:null
+  }));
+}
+
+function polygonFromPoints(points){
+  const ring = points.map(p=>[p.lon, p.lat]);
+  if(points.length) ring.push([points[0].lon, points[0].lat]);
+  return { type:'Polygon', coordinates:[ring] };
+}
+
+function getAoiPoints(){
+  return Array.isArray(S.aoiPoints) ? S.aoiPoints : [];
+}
+
+function getVertices(){
+  return verticesFromPoints(getAoiPoints());
+}
+
+function getPolygon(){
+  return polygonFromPoints(getAoiPoints());
+}
+
+function bboxFromPoints(points){
+  if(!points.length) return null;
+  let mnLat=Infinity,mxLat=-Infinity,mnLon=Infinity,mxLon=-Infinity;
+  for(const p of points){
+    mnLat=Math.min(mnLat,p.lat); mxLat=Math.max(mxLat,p.lat);
+    mnLon=Math.min(mnLon,p.lon); mxLon=Math.max(mxLon,p.lon);
+  }
+  return { mnLat,mxLat,mnLon,mxLon };
+}
+
+function fmtBBox(b){
+  if(!b) return '--';
+  return `${b.mnLat.toFixed(4)},${b.mnLon.toFixed(4)} | ${b.mxLat.toFixed(4)},${b.mxLon.toFixed(4)}`;
+}
+
+function dateISO(deltaDays){
+  const d = new Date();
+  d.setDate(d.getDate() + deltaDays);
+  return d.toISOString().slice(0,10);
+}
+
+function sampleVertices(vertices, max=8){
+  if(!Array.isArray(vertices) || !vertices.length) return [];
+  if(vertices.length <= max) return vertices;
+  const out = [];
+  for(let i=0;i<max;i++){
+    const idx = Math.round((i*(vertices.length-1))/(max-1));
+    out.push(vertices[idx]);
+  }
+  return out;
+}
+
+// ================================================================
+//  AOI Map (Leaflet)
+// ================================================================
+let MAP = null;
+let MAP_MARKERS = [];
+let MAP_LINE = null;
+let MAP_POLY = null;
+
+function updateAoiUI(){
+  const pts = getAoiPoints();
+  setText('aoi-points', String(pts.length));
+  setText('aoi-bbox', fmtBBox(bboxFromPoints(pts)));
+}
+
+function clearMapLayers(){
+  MAP_MARKERS.forEach(m => m.remove());
+  MAP_MARKERS = [];
+  if(MAP_LINE){ MAP_LINE.remove(); MAP_LINE = null; }
+  if(MAP_POLY){ MAP_POLY.remove(); MAP_POLY = null; }
+}
+
+function rebuildMapLayers(){
+  if(!MAP || !window.L) return;
+  clearMapLayers();
+
+  const pts = getAoiPoints();
+  const latlngs = pts.map(p => [p.lat, p.lon]);
+
+  latlngs.forEach(ll => {
+    const m = window.L.circleMarker(ll, {
+      radius: 6,
+      color: '#00d4aa',
+      weight: 2,
+      fillColor: '#00d4aa',
+      fillOpacity: 0.35
+    });
+    m.addTo(MAP);
+    MAP_MARKERS.push(m);
+  });
+
+  if(latlngs.length >= 2){
+    MAP_LINE = window.L.polyline(latlngs, { color:'#00d4aa', weight:2, opacity:.85 }).addTo(MAP);
+  }
+  if(latlngs.length >= 3){
+    MAP_POLY = window.L.polygon(latlngs, { color:'#00d4aa', weight:2, fillColor:'#00d4aa', fillOpacity:.12 }).addTo(MAP);
+  }
+}
+
+function setAoiPoints(points, opts={}){
+  const next = Array.isArray(points) ? points : [];
+  S.aoiPoints = next;
+  updateAoiUI();
+  rebuildMapLayers();
+
+  if(opts.fit && MAP && window.L && next.length){
+    const b = window.L.latLngBounds(next.map(p => [p.lat, p.lon]));
+    MAP.fitBounds(b.pad(0.25), { animate:false });
+  }
+}
+
+window.undoPoint = function undoPoint(){
+  const pts = getAoiPoints().slice(0, -1);
+  setAoiPoints(pts);
+};
+
+window.clearPolygon = function clearPolygon(){
+  setAoiPoints([]);
+};
+
+window.useDefaultPolygon = function useDefaultPolygon(){
+  setAoiPoints(DEFAULT_AOI_POINTS.slice(), { fit:true });
+};
+
+async function checkHealth(){
+  try{
+    const d = await api('/api/health');
+    setText('api-health', d.api_key_configured ? 'OK' : 'SEM CHAVE');
+  }catch{
+    setText('api-health','OFFLINE');
+  }
+}
+
+function initMap(){
+  if(!window.L) return;
+  const el = $('map');
+  if(!el) return;
+
+  const pts = getAoiPoints();
+  const center = pts.length ? [pts[0].lat, pts[0].lon] : [-28.5179, -48.9906];
+
+  MAP = window.L.map(el, { preferCanvas:true, zoomControl:true });
+  window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap'
+  }).addTo(MAP);
+
+  MAP.setView(center, 14);
+  MAP.on('click', (e) => {
+    const cur = getAoiPoints().slice();
+    if(cur.length >= 30){
+      log('Limite de 30 pontos atingido. Use Desfazer/Limpar.','warn');
+      return;
+    }
+    cur.push({ lat: e.latlng.lat, lon: e.latlng.lng });
+    setAoiPoints(cur);
+  });
+
+  updateAoiUI();
+  rebuildMapLayers();
+  if(pts.length >= 3){
+    setAoiPoints(pts, { fit:true });
+  }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  initMap();
+  checkHealth();
+  updateAoiUI();
+});
+
 // ================================================================
 //  STEP 1 — Field Management
 // ================================================================
@@ -162,7 +337,7 @@ async function step1(){
       group:'OnSpace.AI',
       years_data:[{crop_type:'Unknown',year:2025,sowing_date:'2025-01-01'}]
     },
-    geometry: POLYGON
+    geometry: getPolygon()
   };
 
   const curl = `curl -s -X POST "${BASE_URL}/field" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
@@ -198,10 +373,11 @@ async function step1(){
 // ================================================================
 async function step2(){
   setStep(2,'running');
-  log('Etapa 2: Consultando elevacao dos 4 vertices...');
+  log('Etapa 2: Consultando elevacao dos vertices (amostras)...');
   const results = [];
 
-  for(const v of VERTICES){
+  const vertices = sampleVertices(getVertices(), 8);
+  for(const v of vertices){
     try{
       log(`  ${v.id} (${v.lat}, ${v.lon})...`);
       const d = await api(`/api/terrain/${v.lat}/${v.lon}`);
@@ -230,7 +406,7 @@ async function step2(){
     let c = 'var(--green)';
     if(a>=80) c='var(--red)'; else if(a>=30) c='var(--yellow)';
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td><b>${r.id}</b></td><td>${r.lat}</td><td>${r.lon}</td><td>${r.ref}m</td>
+    tr.innerHTML = `<td><b>${r.id}</b></td><td>${r.lat}</td><td>${r.lon}</td><td>${r.ref==null?'--':(r.ref+'m')}</td>
       <td>${typeof r.api==='number'?r.api+'m':r.api}</td>
       <td><span class="elev-bar" style="width:${w}px;background:${c}"></span></td>`;
     tbody.appendChild(tr);
@@ -248,13 +424,18 @@ async function step3(){
   setStep(3,'running');
   log('Etapa 3: Buscando cenas Sentinel-2...');
 
+  const to = new Date();
+  const from = new Date();
+  from.setDate(from.getDate() - 90);
+  const fmt = d => d.toISOString().slice(0,10);
+
   const body = {
     fields:['sunElevation','cloudCoverage','sceneID','date','dataCoveragePercentage'],
     limit:10, page:1,
     search:{
-      date:{from:'2026-01-08',to:'2026-04-08'},
+      date:{from:fmt(from),to:fmt(to)},
       cloudCoverage:{from:0,to:30},
-      shape:POLYGON
+      shape:getPolygon()
     },
     sort:{date:'desc'}
   };
@@ -351,24 +532,24 @@ function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
 async function step4(){
   return submitStats(4,'ndvi','NDVI',{
     bm_type:['NDVI'],
-    date_start:'2025-10-08', date_end:'2026-04-08',
-    geometry:POLYGON, reference:'ref_ndvi_onspace', sensors:['sentinel2']
+    date_start:dateISO(-180), date_end:dateISO(0),
+    geometry:getPolygon(), reference:'ref_ndvi_onspace', sensors:['sentinel2']
   });
 }
 
 async function step5(){
   return submitStats(5,'multi','Multi-indice',{
     bm_type:['NDVI','EVI','MSAVI'],
-    date_start:'2025-10-08', date_end:'2026-04-08',
-    geometry:POLYGON, reference:'ref_multi_onspace', sensors:['sentinel2']
+    date_start:dateISO(-180), date_end:dateISO(0),
+    geometry:getPolygon(), reference:'ref_multi_onspace', sensors:['sentinel2']
   });
 }
 
 async function step6(){
   return submitStats(6,'soil','Soil Moisture',{
     bm_type:'soilmoisture',
-    date_start:'2026-02-07', date_end:'2026-04-08',
-    geometry:POLYGON, reference:'ref_soil_onspace',
+    date_start:dateISO(-60), date_end:dateISO(0),
+    geometry:getPolygon(), reference:'ref_soil_onspace',
     sensors:['soilmoisture'], limit:10
   });
 }
@@ -443,12 +624,10 @@ function step8(){
     $('k-elev-avg').textContent = avg.toFixed(1);
     $('k-elev-diff').textContent = (mx-mn).toFixed(0);
   } else {
-    const refs = VERTICES.map(v=>v.ref);
-    const mx=Math.max(...refs), mn=Math.min(...refs), avg=refs.reduce((a,b)=>a+b,0)/refs.length;
-    $('k-elev-max').textContent = mx+'*';
-    $('k-elev-min').textContent = mn+'*';
-    $('k-elev-avg').textContent = avg.toFixed(1)+'*';
-    $('k-elev-diff').textContent = (mx-mn)+'*';
+    $('k-elev-max').textContent = '--';
+    $('k-elev-min').textContent = '--';
+    $('k-elev-avg').textContent = '--';
+    $('k-elev-diff').textContent = '--';
   }
   $('k-scenes').textContent = S.scenes.length;
   $('k-field').textContent = S.fieldId || 'N/A';
@@ -467,7 +646,19 @@ function step8(){
 // ================================================================
 function renderSVG(){
   const W=520, H=420, P=65;
-  const lons=VERTICES.map(v=>v.lon), lats=VERTICES.map(v=>v.lat);
+  const vertices = getVertices();
+  if(vertices.length < 3){
+    $('svg-wrap').innerHTML = '<div class="info-box">Defina um poligono no mapa para gerar a visualizacao.</div>';
+    return;
+  }
+
+  const elevById = new Map(
+    (S.elevations || [])
+      .filter(e => e && typeof e.api === 'number' && e.id)
+      .map(e => [e.id, e.api])
+  );
+
+  const lons=vertices.map(v=>v.lon), lats=vertices.map(v=>v.lat);
   const mnLo=Math.min(...lons), mxLo=Math.max(...lons);
   const mnLa=Math.min(...lats), mxLa=Math.max(...lats);
   const rLo=mxLo-mnLo||.001, rLa=mxLa-mnLa||.001;
@@ -478,7 +669,7 @@ function renderSVG(){
     y: P+((mxLa-la)/rLa)*pH
   });
 
-  const pts = VERTICES.map(v=>toXY(v.lon,v.lat));
+  const pts = vertices.map(v=>toXY(v.lon,v.lat));
   const pathD = pts.map((p,i)=>`${i?'L':'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')+'Z';
 
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`;
@@ -506,9 +697,9 @@ function renderSVG(){
   s += `<path d="${pathD}" fill="rgba(0,212,170,.1)" stroke="#00d4aa" stroke-width="2" stroke-linejoin="round"/>`;
 
   // edge distances (approximate)
-  for(let i=0;i<VERTICES.length;i++){
-    const j=(i+1)%VERTICES.length;
-    const v1=VERTICES[i], v2=VERTICES[j];
+  for(let i=0;i<vertices.length;i++){
+    const j=(i+1)%vertices.length;
+    const v1=vertices[i], v2=vertices[j];
     const p1=pts[i], p2=pts[j];
     const dist = haversine(v1.lat,v1.lon,v2.lat,v2.lon);
     const mx2=(p1.x+p2.x)/2, my2=(p1.y+p2.y)/2;
@@ -516,20 +707,20 @@ function renderSVG(){
   }
 
   // vertices
-  const labelOffsets = [
-    {dx:14,dy:-14}, {dx:-14,dy:-14}, {dx:14,dy:18}, {dx:-14,dy:18}
-  ];
-  VERTICES.forEach((v,i)=>{
+  vertices.forEach((v,i)=>{
     const p=pts[i];
-    const alt = (S.elevations[i]&&typeof S.elevations[i].api==='number') ? S.elevations[i].api : v.ref;
+    const alt = elevById.get(v.id);
     let col='#00d4aa';
-    if(alt>=80) col='#ff4d5e'; else if(alt>=30) col='#f5c542';
-    const off = labelOffsets[i];
+    if(typeof alt === 'number'){
+      if(alt>=80) col='#ff4d5e'; else if(alt>=30) col='#f5c542';
+    }
+    const ang = (i/vertices.length) * Math.PI * 2;
+    const off = { dx: Math.cos(ang) * 14, dy: Math.sin(ang) * 14 };
     const anch = off.dx>0?'start':'end';
 
     s += `<circle cx="${p.x}" cy="${p.y}" r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/>`;
     s += `<text x="${p.x}" y="${p.y+4}" fill="#0b1420" font-size="8" font-weight="bold" text-anchor="middle" font-family="sans-serif">${v.id.slice(1)}</text>`;
-    s += `<text x="${p.x+off.dx}" y="${p.y+off.dy}" fill="${col}" font-size="11" font-weight="bold" text-anchor="${anch}" font-family="sans-serif">${v.id}: ${alt}m</text>`;
+    s += `<text x="${p.x+off.dx}" y="${p.y+off.dy}" fill="${col}" font-size="11" font-weight="bold" text-anchor="${anch}" font-family="sans-serif">${v.id}: ${typeof alt === 'number' ? (alt+'m') : '--'}</text>`;
     s += `<text x="${p.x+off.dx}" y="${p.y+off.dy+12}" fill="#6b7f94" font-size="8.5" text-anchor="${anch}" font-family="monospace">${v.lat.toFixed(4)}, ${v.lon.toFixed(4)}</text>`;
   });
 
@@ -554,6 +745,10 @@ function haversine(lat1,lon1,lat2,lon2){
 // ================================================================
 async function startPipeline(){
   const btn = $('btn-start');
+  if(getAoiPoints().length < 3){
+    log('Defina um poligono com pelo menos 3 pontos no mapa antes de gerar.','warn');
+    return;
+  }
   btn.disabled = true;
   btn.textContent = 'Executando...';
   for(let i=1;i<=8;i++) setStep(i,'pending');

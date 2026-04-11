@@ -6,12 +6,18 @@ const { URL } = require('url');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const API_KEY = 'apk.87e8b9f68c5712aa13e6264fa2476e2c3e6c6dae2b13410c9ef222e20cce8f51';
+const API_KEY = process.env.EOSDA_API_KEY || '';
 const BASE_URL = 'https://api-connect.eos.com';
 
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.text({ type: 'text/plain', limit: '2mb' }));
+
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health') return next();
+  if (API_KEY) return next();
+  res.status(500).json({ error: 'EOSDA API key ausente. Defina EOSDA_API_KEY no ambiente.' });
+});
 
 function proxyRequest(targetUrl, options, body) {
   return new Promise((resolve, reject) => {
