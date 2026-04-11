@@ -1,6 +1,7 @@
 <?php
 
-$config = require __DIR__ . '/config.php';
+$configPath = __DIR__ . '/config.php';
+$config = is_file($configPath) ? require $configPath : [];
 $apiKey = $config['api_key'] ?? '';
 $baseUrl = rtrim($config['base_url'] ?? 'https://api-connect.eos.com', '/');
 $timeoutSeconds = (int)($config['timeout_seconds'] ?? 45);

@@ -10,7 +10,7 @@ Arquivos principais:
 - `app.js`
 - `style.css`
 - `.htaccess`
-- `api/config.php` (criar no servidor)
+- `api/config.php`
 - `api/index.php`
 - `api/config.example.php` (referencia)
 
@@ -50,6 +50,7 @@ Resposta esperada:
 ## Observacoes
 
 - O frontend agora chama `/api/*` no mesmo dominio.
-- A chave da EOSDA deve ficar no servidor em `api/config.php` (nao commitar no Git). Use `api/config.example.php` como modelo.
+- A chave da EOSDA pode ser configurada sem editar arquivos:
+  - crie um arquivo `eosda_api_key.txt` na pasta do dominio (um nivel acima de `public_html`) com apenas a chave dentro.
 - Se a Hostinger estiver com `mod_rewrite` ativo, o `.htaccess` encaminha `/api/*` para `api/index.php`.
 - Se algum endpoint falhar, verifique se a extensao `cURL` do PHP esta ativa no plano.
