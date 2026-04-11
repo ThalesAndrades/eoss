@@ -8,8 +8,8 @@ const BASE_URL = `${window.location.origin}/api`;
 const DEFAULT_AOI_POINTS = [
   { lat:-28.515979, lon:-48.990591 },
   { lat:-28.517864, lon:-48.993337 },
-  { lat:-28.518787, lon:-48.988187 },
   { lat:-28.520220, lon:-48.991213 },
+  { lat:-28.518787, lon:-48.988187 },
 ];
 
 // ---- state ----
@@ -124,9 +124,11 @@ function extractElevation(payload){
     payload.altitude,
     payload.alt,
     payload.value,
+    payload.index_value,
     payload.data && payload.data.elevation,
     payload.data && payload.data.alt,
     payload.data && payload.data.value,
+    payload.data && payload.data.index_value,
     payload.result && payload.result.elevation,
   ];
 
@@ -157,6 +159,45 @@ function polygonFromPoints(points){
   const ring = points.map(p=>[p.lon, p.lat]);
   if(points.length) ring.push([points[0].lon, points[0].lat]);
   return { type:'Polygon', coordinates:[ring] };
+}
+
+function orient(ax, ay, bx, by, cx, cy){
+  return (bx-ax)*(cy-ay) - (by-ay)*(cx-ax);
+}
+
+function onSeg(ax, ay, bx, by, cx, cy){
+  return Math.min(ax,bx) <= cx && cx <= Math.max(ax,bx) && Math.min(ay,by) <= cy && cy <= Math.max(ay,by);
+}
+
+function segIntersects(a, b, c, d){
+  const o1 = orient(a.lon,a.lat,b.lon,b.lat,c.lon,c.lat);
+  const o2 = orient(a.lon,a.lat,b.lon,b.lat,d.lon,d.lat);
+  const o3 = orient(c.lon,c.lat,d.lon,d.lat,a.lon,a.lat);
+  const o4 = orient(c.lon,c.lat,d.lon,d.lat,b.lon,b.lat);
+
+  if(o1 === 0 && onSeg(a.lon,a.lat,b.lon,b.lat,c.lon,c.lat)) return true;
+  if(o2 === 0 && onSeg(a.lon,a.lat,b.lon,b.lat,d.lon,d.lat)) return true;
+  if(o3 === 0 && onSeg(c.lon,c.lat,d.lon,d.lat,a.lon,a.lat)) return true;
+  if(o4 === 0 && onSeg(c.lon,c.lat,d.lon,d.lat,b.lon,b.lat)) return true;
+
+  return (o1 > 0) !== (o2 > 0) && (o3 > 0) !== (o4 > 0);
+}
+
+function isSelfIntersecting(points){
+  if(!Array.isArray(points) || points.length < 4) return false;
+  const n = points.length;
+  for(let i=0;i<n;i++){
+    const a = points[i];
+    const b = points[(i+1)%n];
+    for(let j=i+1;j<n;j++){
+      if(Math.abs(i-j) <= 1) continue;
+      if(i === 0 && j === n-1) continue;
+      const c = points[j];
+      const d = points[(j+1)%n];
+      if(segIntersects(a,b,c,d)) return true;
+    }
+  }
+  return false;
 }
 
 function getAoiPoints(){
@@ -215,6 +256,18 @@ function updateAoiUI(){
   const pts = getAoiPoints();
   setText('aoi-points', String(pts.length));
   setText('aoi-bbox', fmtBBox(bboxFromPoints(pts)));
+
+  const hint = $('map-hint');
+  const btn = $('btn-start');
+  const invalid = pts.length >= 4 && isSelfIntersecting(pts);
+  if(hint){
+    if(pts.length < 3) hint.textContent = 'Clique no mapa para adicionar pontos. Use pelo menos 3 pontos para fechar o poligono.';
+    else if(invalid) hint.textContent = 'Poligono invalido (auto-interseccao). Ajuste a ordem dos pontos ou use Limpar e desenhe novamente.';
+    else hint.textContent = 'Area pronta. Clique em Iniciar Analise Completa para gerar o relatorio.';
+  }
+  if(btn && btn.textContent !== 'Executando...'){
+    btn.disabled = pts.length < 3 || invalid;
+  }
 }
 
 function clearMapLayers(){
@@ -747,6 +800,10 @@ async function startPipeline(){
   const btn = $('btn-start');
   if(getAoiPoints().length < 3){
     log('Defina um poligono com pelo menos 3 pontos no mapa antes de gerar.','warn');
+    return;
+  }
+  if(isSelfIntersecting(getAoiPoints())){
+    log('Poligono invalido (auto-interseccao). Ajuste os pontos e tente novamente.','warn');
     return;
   }
   btn.disabled = true;
