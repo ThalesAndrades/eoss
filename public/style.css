@@ -79,6 +79,14 @@ main{max-width:1120px;margin:1.8rem auto;padding:0 1rem;display:flex;flex-direct
 /* ===== HIGHLIGHT BOX ===== */
 .highlight-box{padding:.7rem 1rem;background:var(--accent-dim);border:1px solid rgba(0,212,170,.25);border-radius:var(--radius);font-size:.88rem;margin-bottom:1rem}
 
+/* ===== SCENE TOOLS ===== */
+.scene-tools{display:grid;grid-template-columns:auto 1fr auto 1fr auto 1fr auto;gap:.6rem;align-items:center;margin-bottom:1rem}
+@media(max-width:900px){.scene-tools{grid-template-columns:1fr;align-items:stretch}}
+.lbl{color:var(--dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.35px;font-weight:700}
+.sel{background:#0a1420;border:1px solid var(--bdr);color:var(--txt);border-radius:10px;padding:.55rem .7rem;font-weight:700;font-size:.82rem;outline:none}
+.sel:focus{border-color:rgba(0,212,170,.55);box-shadow:0 0 0 2px rgba(0,212,170,.12)}
+.rng{width:100%}
+
 /* ===== INFO BOX ===== */
 .info-box{padding:.6rem 1rem;background:var(--card2);border-radius:6px;font-size:.88rem;margin-bottom:1rem}
 

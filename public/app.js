@@ -251,6 +251,8 @@ let MAP = null;
 let MAP_MARKERS = [];
 let MAP_LINE = null;
 let MAP_POLY = null;
+let MAP_OVERLAY = null;
+let OVERLAY_ACTIVE = false;
 
 function updateAoiUI(){
   const pts = getAoiPoints();
@@ -369,6 +371,61 @@ function initMap(){
     setAoiPoints(pts, { fit:true });
   }
 }
+
+function setOverlayOpacity(v){
+  const val = Math.max(0, Math.min(1, v));
+  if(MAP_OVERLAY && MAP_OVERLAY.setOpacity) MAP_OVERLAY.setOpacity(val);
+}
+
+function buildOverlayUrl(scene, band){
+  if(!scene || !scene.tms) return null;
+  const url = String(scene.tms);
+  if(url.includes('{band}')) return url.replace('{band}', encodeURIComponent(band));
+  return url;
+}
+
+function applyOverlay(){
+  if(!MAP || !window.L) return;
+  const band = ($('band-select') && $('band-select').value) ? $('band-select').value : 'NDVI';
+  const idx = ($('scene-select') && $('scene-select').value) ? Number($('scene-select').value) : 0;
+  const scene = Array.isArray(S.scenes) ? S.scenes[idx] : null;
+  const url = buildOverlayUrl(scene, band);
+  if(!url){
+    log('Overlay indisponivel: selecione uma cena valida.','warn');
+    return;
+  }
+
+  if(MAP_OVERLAY){ MAP_OVERLAY.remove(); MAP_OVERLAY = null; }
+  MAP_OVERLAY = window.L.tileLayer(url, { opacity: 0.65, maxZoom: 19, crossOrigin: true });
+  MAP_OVERLAY.addTo(MAP);
+  const op = $('opacity') ? Number($('opacity').value) / 100 : 0.65;
+  setOverlayOpacity(op);
+}
+
+function removeOverlay(){
+  if(MAP_OVERLAY){ MAP_OVERLAY.remove(); MAP_OVERLAY = null; }
+}
+
+window.toggleOverlay = function toggleOverlay(){
+  OVERLAY_ACTIVE = !OVERLAY_ACTIVE;
+  if(OVERLAY_ACTIVE) applyOverlay();
+  else removeOverlay();
+};
+
+window.onOverlayOpacity = function onOverlayOpacity(){
+  const op = $('opacity') ? Number($('opacity').value) / 100 : 0.65;
+  setOverlayOpacity(op);
+};
+
+window.onBandChange = function onBandChange(){
+  if(!OVERLAY_ACTIVE) return;
+  applyOverlay();
+};
+
+window.onSceneSelectChange = function onSceneSelectChange(){
+  if(!OVERLAY_ACTIVE) return;
+  applyOverlay();
+};
 
 document.addEventListener('DOMContentLoaded', () => {
   initMap();
@@ -510,6 +567,19 @@ async function step3(){
     // best scene
     let bi=-1, bs=Infinity;
     list.forEach((s,i)=>{ const cc=s.cloudCoverage??100; if(cc<bs){bs=cc;bi=i;} });
+
+    const sel = $('scene-select');
+    if(sel){
+      sel.innerHTML = '';
+      list.forEach((s,i)=>{
+        const opt = document.createElement('option');
+        const cc = s.cloudCoverage!=null ? s.cloudCoverage.toFixed(1)+'%' : '--';
+        opt.value = String(i);
+        opt.textContent = `${s.date||'--'} | ${cc} | ${s.sceneID||'--'}`;
+        sel.appendChild(opt);
+      });
+      if(bi >= 0) sel.value = String(bi);
+    }
 
     const tbody = document.querySelector('#tbl-scenes tbody');
     tbody.innerHTML='';

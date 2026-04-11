@@ -106,6 +106,22 @@
   <section class="card hidden" id="sec-scenes">
     <h2>Etapa 3 &mdash; Cenas Sentinel-2</h2>
     <div id="best-scene-box" class="highlight-box"></div>
+    <div class="scene-tools">
+      <label class="lbl">Cena</label>
+      <select id="scene-select" class="sel" onchange="onSceneSelectChange()"></select>
+      <label class="lbl">Overlay</label>
+      <select id="band-select" class="sel" onchange="onBandChange()">
+        <option value="NDVI">NDVI</option>
+        <option value="TRUE_COLOR">True Color</option>
+        <option value="B08">B08 (NIR)</option>
+        <option value="B04">B04 (Red)</option>
+        <option value="B03">B03 (Green)</option>
+        <option value="B02">B02 (Blue)</option>
+      </select>
+      <label class="lbl">Opacidade</label>
+      <input id="opacity" class="rng" type="range" min="0" max="100" value="65" oninput="onOverlayOpacity()">
+      <button class="btn-ghost" onclick="toggleOverlay()">Ativar/Desativar</button>
+    </div>
     <table class="tbl" id="tbl-scenes">
       <thead><tr><th>Data</th><th>Scene ID</th><th>Nuvens %</th><th>Cobertura Dados %</th><th>Elevacao Solar</th></tr></thead>
       <tbody></tbody>
