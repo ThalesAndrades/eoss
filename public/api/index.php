@@ -26,7 +26,9 @@ if ($requestPath === '/health' && $requestMethod === 'GET') {
 
 if ($requestMethod === 'GET' && preg_match('#^/terrain/([^/]+)/([^/]+)$#', $requestPath, $matches)) {
     $targetUrl = $baseUrl . '/api/render/terrain/point/' . rawurlencode($matches[1]) . '/' . rawurlencode($matches[2]) . '?api_key=' . rawurlencode($apiKey);
-    proxy_and_respond($targetUrl, 'GET');
+    proxy_and_respond($targetUrl, 'GET', [
+        'x-api-key: ' . $apiKey,
+    ]);
 }
 
 if ($requestPath === '/search/sentinel2' && $requestMethod === 'POST') {
