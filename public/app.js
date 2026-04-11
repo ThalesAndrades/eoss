@@ -70,8 +70,26 @@ function copyBlock(btn){
 async function api(url, opts={}){
   const res = await fetch(url, opts);
   const txt = await res.text();
-  try{ return JSON.parse(txt); }
-  catch{ return { _raw:txt, _status:res.status }; }
+  let data;
+  try { data = JSON.parse(txt); }
+  catch { data = { _raw: txt }; }
+
+  if (!res.ok) {
+    const msg = (data && typeof data === 'object' && data.error) ? String(data.error) : `HTTP ${res.status}`;
+    const err = new Error(msg);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+
+  if (data && typeof data === 'object' && data.error) {
+    const err = new Error(String(data.error));
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+
+  return data;
 }
 
 function badge(id, status, extra=''){
@@ -96,6 +114,38 @@ function statsTable(data){
     </tr>`;
   });
   return h+'</tbody></table>';
+}
+
+function pickNumber(v){
+  if(typeof v === 'number' && Number.isFinite(v)) return v;
+  if(typeof v === 'string'){
+    const n = Number(v);
+    if(Number.isFinite(n)) return n;
+  }
+  return null;
+}
+
+function extractElevation(payload){
+  if(typeof payload === 'number' && Number.isFinite(payload)) return payload;
+  if(!payload || typeof payload !== 'object') return null;
+
+  const candidates = [
+    payload.elevation,
+    payload.altitude,
+    payload.alt,
+    payload.value,
+    payload.data && payload.data.elevation,
+    payload.data && payload.data.alt,
+    payload.data && payload.data.value,
+    payload.result && payload.result.elevation,
+  ];
+
+  for(const c of candidates){
+    const n = pickNumber(c);
+    if(n != null) return n;
+  }
+
+  return null;
 }
 
 // ================================================================
@@ -155,7 +205,8 @@ async function step2(){
     try{
       log(`  ${v.id} (${v.lat}, ${v.lon})...`);
       const d = await api(`/api/terrain/${v.lat}/${v.lon}`);
-      const alt = typeof d==='number' ? d : (d.elevation??d.alt??d.value??d);
+      const alt = extractElevation(d);
+      if(alt == null) throw new Error('Resposta de elevacao inesperada');
       results.push({...v, api: alt});
       log(`  ${v.id}: ${alt}m`,'success');
     }catch(e){
@@ -245,7 +296,7 @@ async function step3(){
     }
 
     const found = (data.meta&&data.meta.found)||list.length;
-    log(`Etapa 3: ${found} cenas encontradas.`,'success');
+    log(`Etapa 3: ${found} cenas encontradas.`, list.length ? 'success' : 'warn');
     show('sec-scenes');
     setStep(3,'done');
   }catch(e){
@@ -275,6 +326,7 @@ async function submitStats(stepN, key, label, params){
       body:JSON.stringify(body)
     });
 
+    if(!data || !data.task_id) throw new Error('Resposta sem task_id (verifique API key e limites)');
     S[`task${cap(key)}`] = data;
     const tid = data.task_id || 'N/A';
     badge(`badge-${key}`, data.status||'created', `task_id: ${tid}`);
