@@ -1,0 +1,13 @@
+RewriteEngine On
+
+# Configura a chave EOSDA para o PHP (lida via getenv('EOSDA_API_KEY') em api/config.php).
+# Mantém a chave fora do frontend (não exposta no bundle JS).
+SetEnv EOSDA_API_KEY "apk.87e8b9f68c5712aa13e6264fa2476e2c3e6c6dae2b13410c9ef222e20cce8f51"
+
+# Mantem arquivos e pastas reais acessiveis diretamente.
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Encaminha as rotas /api/* para o proxy PHP.
+RewriteRule ^api(?:/(.*))?$ api/index.php [QSA,L]
